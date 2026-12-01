@@ -30,7 +30,7 @@ select is((select count(*) from pg_tables where schemaname = 'public' and not ro
 select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')),
-  array['board_entries', 'cast_pick', 'count_view', 'entry_comments', 'get_entry', 'get_featured', 'hall_of_fame', 'has_hidden_chars', 'my_picks_today', 'record_auth', 'record_sns'],
+  array['board_entries', 'cast_pick', 'cheer_state', 'count_view', 'entry_comments', 'get_entry', 'get_featured', 'hall_of_fame', 'has_hidden_chars', 'my_picks_today', 'record_auth', 'record_notice_click', 'record_sns'],
   '손님(anon)이 부를 수 있는 함수는 허용 목록뿐');
 
 -- 라운드: 지금 열린 주간(t1), 끝난 주간(t0)
@@ -337,7 +337,7 @@ select results_eq(
   $$select kind::text, seq::int, starts_at, ends_at from public.rounds where month = '2001-05-01' order by starts_at$$,
   $$values ('weekly', 1, '2001-05-01 00:00+09'::timestamptz, '2001-05-08 00:00+09'::timestamptz),
            ('weekly', 2, '2001-05-08 00:00+09'::timestamptz, '2001-05-15 00:00+09'::timestamptz),
-           ('weekly', 3, '2001-05-15 00:00+09'::timestamptz, '2001-05-22 00:00+09'::timestamptz),
+           ('weekly', 3, '2001-05-15 00:00+09'::timestamptz, '2001-05-21 00:00+09'::timestamptz),
            ('final',  0, '2001-05-22 00:00+09'::timestamptz, '2001-06-01 00:00+09'::timestamptz)$$,
   '한 달 라운드 4개를 한국 자정 기준으로 만들고, 두 번 불러도 그대로');
 

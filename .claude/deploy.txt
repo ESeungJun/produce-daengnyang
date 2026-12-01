@@ -1,0 +1,5 @@
+# 운영 배포 명령. git-guard(deploy-gate)가 이 줄들을 실행하기 전에 확인 창을 띄운다(#53).
+npm run deploy
+opennextjs-cloudflare deploy
+wrangler versions deploy
+wrangler deploy

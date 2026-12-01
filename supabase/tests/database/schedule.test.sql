@@ -2,7 +2,7 @@
 -- 자정 작업 묶음, 알림 발송 거리, 관리자 다시 계산. 모두 되돌린다.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(52);
 
 -- ── 1. 달마다 라운드 4개 ────────────────────────────────────
 select public.ensure_month_rounds('2027-02-01');  -- 28일
@@ -24,7 +24,24 @@ select is((select (ends_at - starts_at)::text from public.rounds where month = '
           '10 days', '31일 달: 결선 10일');
 select is((select string_agg((starts_at at time zone 'Asia/Seoul')::date::text || '~' || (ends_at at time zone 'Asia/Seoul')::date::text, ',' order by seq)
              from public.rounds where month = '2027-01-01' and kind = 'weekly'),
-          '2027-01-01~2027-01-08,2027-01-08~2027-01-15,2027-01-15~2027-01-22', '주간 라운드는 1·8·15일 시작, 7일씩 빈틈 없이');
+          '2027-01-01~2027-01-08,2027-01-08~2027-01-15,2027-01-15~2027-01-21', '주간 라운드는 1·8·15일 시작, 3주차는 20일까지(#41)');
+select is((select count(*)::int from public.rounds
+            where month = '2027-01-01' and starts_at <= '2027-01-21 12:00'::timestamp at time zone 'Asia/Seoul'
+              and ends_at > '2027-01-21 12:00'::timestamp at time zone 'Asia/Seoul'),
+          0, '21일은 열린 라운드가 없는 응원단 모으는 날(#41)');
+-- 옛 규칙(22일 0시 마감)으로 만들어진 아직 안 끝난 3주차는 마이그레이션이 21일 0시로 당긴다. 같은 update 를 다시 돌려 확인한다.
+select public.ensure_month_rounds('2031-03-01');
+select public.ensure_month_rounds('2020-06-01');
+update public.rounds set ends_at = ('2020-06-22'::date)::timestamp at time zone 'Asia/Seoul' where month = '2020-06-01' and kind = 'weekly' and seq = 3;
+update public.rounds set ends_at = ('2031-03-22'::date)::timestamp at time zone 'Asia/Seoul' where month = '2031-03-01' and kind = 'weekly' and seq = 3;
+update public.rounds r set ends_at = (r.month + 20)::timestamp at time zone 'Asia/Seoul'
+ where r.kind = 'weekly' and r.seq = 3 and r.finalized_at is null
+   and r.ends_at = (r.month + 21)::timestamp at time zone 'Asia/Seoul'
+   and (r.month + 20)::timestamp at time zone 'Asia/Seoul' > now();
+select is((select (ends_at at time zone 'Asia/Seoul')::text from public.rounds where month = '2031-03-01' and kind = 'weekly' and seq = 3),
+          '2031-03-21 00:00:00', '아직 안 끝난 옛 3주차는 21일 0시 마감으로 당겨진다');
+select is((select (ends_at at time zone 'Asia/Seoul')::text from public.rounds where month = '2020-06-01' and kind = 'weekly' and seq = 3),
+          '2020-06-22 00:00:00', '이미 끝난 옛 3주차(22일 0시 마감)는 그대로');
 
 -- ── 준비: 2030년 1월 라운드. 1주차는 방금(1분 전) 끝난 것으로, 2·3주차는 그보다 먼저 끝난 것으로(아직 확정 전), 결선은 열린 것으로 옮긴다.
 -- 1주차가 가장 최근에 끝난 라운드여야 "노출 중"이라 알림이 나간다(result_exposure_over: 뒤에 끝난 라운드가 있으면 노출 끝남).
@@ -83,6 +100,15 @@ select is((select string_agg(role::text, ',' order by rank) from public.round_re
 select is((select count(*)::int from public.notifications where kind in ('center', 'finalist') and user_id::text like '00000000-0000-0000-0000-00000000a7%'), 2, '1·2위 주인에게 알림 2개');
 select is((select payload ->> 'pet_name' from public.notifications where user_id = '00000000-0000-0000-0000-00000000a702'),
           '두부', '알림에 글 이름이 실린다');
+select is((select payload -> 'final_starts_at' from public.notifications where user_id = '00000000-0000-0000-0000-00000000a702'), 'null'::jsonb,
+          '결선이 이미 시작했으면 결과 알림에 데뷔 평가 날짜를 넣지 않는다(#46)');
+-- 결선 시작 전이면 그 시각이 실린다: 잠깐 결선을 1시간 뒤로 옮기고 이 주인 알림을 지운 뒤 다시 확정한다
+update public.rounds set starts_at = now() + interval '1 hour' where id = current_setting('t.f')::bigint;
+delete from public.notifications where user_id = '00000000-0000-0000-0000-00000000a702';
+select public.finalize_round(current_setting('t.w1')::bigint);
+select is((select (payload ->> 'final_starts_at')::timestamptz from public.notifications where user_id = '00000000-0000-0000-0000-00000000a702'),
+          now() + interval '1 hour', '주간 결과 알림에 그달 데뷔 평가 시작 시각이 실린다(#46)');
+update public.rounds set starts_at = now() - interval '1 hour' where id = current_setting('t.f')::bigint;
 select isnt((select finalized_at from public.rounds where id = current_setting('t.w1')::bigint), null, '확정 시각을 찍는다');
 select throws_ok(format('select public.finalize_round(%s)', current_setting('t.f')), 'P0001', 'round_open', '끝나지 않은 라운드는 확정하지 않는다');
 
@@ -164,9 +190,13 @@ select ok((select count(*) from public.notifications where kind = 'result_change
           '1·2위에서 밀린 글 주인에게 정정 알림');
 select is((select count(*)::int from public.dispatch_queue() where kind = 'result_changed'), 0, '정정 알림은 메일·푸시로 보내지 않는다');
 
--- 노출이 끝난 라운드(뒤 라운드가 이미 끝남)는 다시 계산해도 새 1·2위 알림을 넣지 않는다
+-- 노출이 끝난 라운드(다음 주간 라운드가 이미 끝남)는 다시 계산해도 새 1·2위 알림을 넣지 않는다
+-- #49 결선이 끝나도 다음 주간 라운드가 안 끝났으면 아직 노출 중이다(3주차 센터는 다음 달 1주차 결과까지 걸린다)
 update public.rounds set ends_at = now() - interval '30 seconds' where id = current_setting('t.f')::bigint;
-select ok(public.result_exposure_over((select r from public.rounds r where id = current_setting('t.w1')::bigint)), '뒤 라운드가 끝났으면 노출 끝남');
+select ok(not public.result_exposure_over((select r from public.rounds r where id = current_setting('t.w1')::bigint)), '결선이 끝나도 다음 주간이 안 끝났으면 노출 중(#49)');
+-- 1주차 끝 바로 뒤에 시작해 이미 끝난 주간 라운드(2주차)를 두면 노출이 끝난다
+update public.rounds set starts_at = now() - interval '1 minute', ends_at = now() - interval '20 seconds' where id = current_setting('t.w2')::bigint;
+select ok(public.result_exposure_over((select r from public.rounds r where id = current_setting('t.w1')::bigint)), '다음 주간 라운드가 끝났으면 노출 끝남');
 select set_config('t.before', (select count(*)::text from public.notifications where kind in ('center', 'finalist')), true);
 update public.entries set hidden_at = now() where id = '00000000-0000-0000-0000-00000000e703';
 select public.finalize_round(current_setting('t.w1')::bigint);
