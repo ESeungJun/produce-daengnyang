@@ -59,13 +59,12 @@ export function DogamCard({ board }: { board: Board }) {
   return (
     <section className={s.dogam} aria-labelledby="dogam-t">
       <img className={s.dogamIcon} src="/promo/dogam-icon.png" alt="" width={56} height={56} />
+      {/* 배너 글은 이름 + 한 줄만(#57, 사용자: 배너에 설명을 길게 쓰지 않는다) */}
       <div className={s.dogamHead}>
-        <p className={s.dogamKicker}>오늘 댕댕이 픽은 다 썼어요. 자정에 다시 생겨요</p>
-        <h2 id="dogam-t">산책길 댕댕이로 견종 도감 채우기</h2>
+        <h2 id="dogam-t">댕댕도감</h2>
+        <p>산책길 댕댕이 찍고 견종 도감 채우기</p>
       </div>
       <div className={s.dogamBody}>
-        <p>사진을 찍으면 견종을 알려 주는 토스 앱 댕댕도감이에요.</p>
-        <p>프로듀스 댕냥 만든 사람의 다른 앱이에요.</p>
         <div className={s.dogamActs}>
           <a className={`${ui.pill} ${s.dogamBtn}`} href={DOGAM_URL} target="_blank" rel="noopener noreferrer" data-track="dogam_open">
             토스에서 열기 <span aria-hidden="true">↗</span>

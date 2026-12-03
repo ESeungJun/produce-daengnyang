@@ -58,7 +58,7 @@ test("손님 첫 1픽 → 두 번째 픽에 로그인 시트(닫으면 그 픽�
 });
 
 test("댕댕도감 카드(#55): 손님 1픽엔 없고, 회원이 댕댕이 3픽을 다 쓴 뒤 다시 열면 뜨고, 오늘은 그만 보기로 숨는다", async ({ page, context, baseURL }) => {
-  const card = page.getByRole("region", { name: "산책길 댕댕이로 견종 도감 채우기" });
+  const card = page.getByRole("region", { name: "댕댕도감" });
   // 1. 손님: 1픽(두 게시판 합쳐 하루 1픽)을 써도 다시 열었을 때 카드가 없다(다음 단계는 로그인)
   await page.goto("/dog?sort=latest");
   await pickButtons(page).first().click();
