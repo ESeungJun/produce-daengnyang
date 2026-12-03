@@ -196,7 +196,7 @@
   .dogamIcon { grid-row: 1 / 3; }
   .dogamHead, .dogamBody { max-width: 60em; }
   .dogamBody { grid-column: 2; }
-  .dogamBtn { display: none; }
+  .dogam .dogamBtn { display: none; } /* ui.pill 의 inline-flex 와 같은 우선순위면 빌드의 CSS 순서에 따라 지므로 판 안으로 좁힌다 */
   .dogamActs { margin-top: 6px; }
   .dogamQr { grid-column: 3; grid-row: 1 / 3; display: grid; justify-items: center; gap: 6px; align-self: center; }
   .dogamQr img { width: 112px; height: 112px; padding: 6px; background: var(--pd-on-photo); border-radius: var(--pd-r-xs); }
