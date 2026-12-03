@@ -1,6 +1,6 @@
 "use client";
 /**
- * 댕댕도감 소개 카드(#55): 같은 사람이 만든 토스 미니앱 '댕댕도감'을 오늘 댕댕이 픽을 다 쓴 회원에게만 보여 준다.
+ * 댕댕도감 소개 카드(#55): 같은 사람이 만든 토스 미니앱 '댕댕도감'(우리 강아지 닮은 견종 찾기)을 오늘 댕댕이 픽을 다 쓴 회원에게만 보여 준다.
  * 자리는 댕댕이 게시판 제목·마감 띠 아래(BoardPage). 판 모양은 DESIGN_SYSTEM.md "안내 판"을 따른다.
  *
  * 보여 주는 조건(리뷰 1회차에서 정함):
@@ -62,7 +62,7 @@ export function DogamCard({ board }: { board: Board }) {
       {/* 배너 글은 이름 + 한 줄만(#57, 사용자: 배너에 설명을 길게 쓰지 않는다) */}
       <div className={s.dogamHead}>
         <h2 id="dogam-t">댕댕도감</h2>
-        <p>산책길 댕댕이 찍고 견종 도감 채우기</p>
+        <p>우리 강아지 닮은 견종 찾기</p>
       </div>
       <div className={s.dogamBody}>
         <div className={s.dogamActs}>
