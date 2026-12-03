@@ -1,5 +1,5 @@
 /**
- * 게시판(강아지·고양이): 제목 · 마감 띠 · 정렬 · 카드 목록(이어 불러오기) · 모집 공고 · 맨 아래 제호.
+ * 게시판(강아지·고양이): 제목 · 마감 띠 · (픽 다 쓴 댕댕이면 댕댕도감 카드) · 정렬 · 카드 목록(이어 불러오기) · 모집 공고 · 맨 아래 제호.
  * 마감 24시간 전부터 결과 확정까지는 인기순 대신 "섞어 보기"(DB 가 표 수·순위를 숨기고 섞어 준다).
  * 이름 검색(?q=, #5)은 지금 라운드·이 게시판 안에서만 찾고, 정렬·가림 규칙은 그대로 따른다.
  */
@@ -21,6 +21,7 @@ import { HowToPick } from "@/features/rounds/HowToPick";
 import { CHEER_DAY_NOTE, bandLabel, isBlind, isCheerDay, roundTitle } from "@/features/rounds/schedule";
 import { loadBoard, type BoardSort } from "./api";
 import { BoardGallery } from "./BoardGallery";
+import { DogamCard } from "./DogamCard";
 import { RecruitAd } from "./RecruitAd";
 import { RegisterButton } from "./RegisterButton";
 import { SearchBox } from "./SearchBox";
@@ -51,6 +52,8 @@ export async function BoardPage({ board, sort, q }: { board: Board; sort: BoardS
         <p>{round ? `${roundTitle(round)} · ${deadlineLabel(round.ends_at)}` : cheerDay ? CHEER_DAY_NOTE : "다음 주차를 준비하고 있어요"}</p>
       </div>
       {round ? <Band className={s.bandGap} endsAt={round.ends_at} label={bandLabel(round, blind)} /> : null}
+      {/* 오늘 댕댕이 픽을 다 쓴 사람에게만 보이는 댕댕도감 소개(#55) */}
+      <DogamCard board={board} />
       {/* 투표하러 온 사람이 규칙을 바로 볼 수 있게 접어 둔 안내(#20) */}
       <HowToPick month={round?.month ?? `${kstDate().slice(0, 7)}-01`} />
       {round ? <SearchBox board={board} sort={sort} q={q} /> : null}

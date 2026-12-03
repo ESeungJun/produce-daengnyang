@@ -57,6 +57,48 @@ test("손님 첫 1픽 → 두 번째 픽에 로그인 시트(닫으면 그 픽�
   expect(Number(sql<{ n: number }>(`select count(*)::int as n from public.picks where voter_id = ${lit(uid!)}`)[0].n)).toBe(3);
 });
 
+test("댕댕도감 카드(#55): 손님 1픽엔 없고, 회원이 댕댕이 3픽을 다 쓴 뒤 다시 열면 뜨고, 오늘은 그만 보기로 숨는다", async ({ page, context, baseURL }) => {
+  const card = page.getByRole("region", { name: "산책길 댕댕이로 견종 도감 채우기" });
+  // 1. 손님: 1픽(두 게시판 합쳐 하루 1픽)을 써도 다시 열었을 때 카드가 없다(다음 단계는 로그인)
+  await page.goto("/dog?sort=latest");
+  await pickButtons(page).first().click();
+  await expect(page.getByText("픽! 로그인하면 게시판마다 하루 3픽까지 할 수 있어요")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "댕댕이 연습생" })).toBeVisible();
+  await expect(card).toHaveCount(0);
+
+  // 2. 회원: 3픽을 다 쓰는 화면에서는 끼어들지 않고, 다시 열면 뜬다
+  await context.clearCookies();
+  await signInMember(context, baseURL!);
+  await page.goto("/dog?sort=latest");
+  for (let i = 0; i < 3; i++) {
+    await pickButtons(page).first().click();
+    await expect(page.getByRole("button", { name: "오늘 픽 완료" })).toHaveCount(i + 1);
+  }
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(card).toBeVisible();
+  // 링크는 토스 미니앱 주소를 새 탭으로. 넓은 화면(이 시험은 데스크톱)은 링크 알약 대신 QR 을 보여 준다
+  const link = card.locator('a[data-track="dogam_open"]');
+  await expect(link).toHaveAttribute("href", /^https:\/\/tossminiapp\.com\/s\//);
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toBeHidden();
+  await expect(card.getByRole("img", { name: "댕댕도감 토스 앱 QR 코드" })).toBeVisible();
+
+  // 3. 냥이 게시판엔 없다
+  await page.goto("/cat");
+  await expect(page.getByRole("heading", { name: "냥이 연습생" })).toBeVisible();
+  await expect(card).toHaveCount(0);
+
+  // 4. 오늘은 그만 보기 → 다시 열어도 없다
+  await page.goto("/dog");
+  await card.getByRole("button", { name: "오늘은 그만 보기" }).click();
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "댕댕이 연습생" })).toBeVisible();
+  await expect(card).toHaveCount(0);
+});
+
 test("로그인 시트에서 닫지 않고 로그인하면 하려던 픽이 이어서 들어간다(기획서 흐름 1)", async ({ page, context, baseURL }) => {
   await page.goto("/dog?sort=latest");
   await pickButtons(page).first().click();
