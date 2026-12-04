@@ -19,7 +19,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = e.debut && !e.hidden
     ? `${BOARD_NAME[e.board]} 연습생 ${e.pet_name}이 데뷔했어요. 화보를 구경하고 응원 댓글을 남겨 주세요.`
     : e.bio || `${BOARD_NAME[e.board]} 연습생 ${e.pet_name}에게 오늘의 픽을 주세요. 매주 센터, 월말 데뷔.`;
-  return { title, description, openGraph: { ...SHARE_OG, title, description, url: `/${board}/${id}` } };
+  // ?new=1 로 온 주소도 표준은 글 주소 하나(#60)
+  const url = `/${board}/${id}`;
+  return { title, description, alternates: { canonical: url }, openGraph: { ...SHARE_OG, title, description, url } };
 }
 
 export default async function Page({ params, searchParams }: Props) {
