@@ -11,8 +11,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const { board } = await params;
   if (!isBoard(board)) return {};
   // 검색 결과 주소는 검색 엔진에 올리지 않는다(같은 게시판이 검색어마다 늘어나지 않게)
+  // 정렬(?sort=latest)·검색 주소도 표준은 게시판 기본 주소 하나다. 없으면 구글이 중복 페이지로 색인에서 뺀다(#60)
   const { q } = await searchParams;
-  return { title: `${BOARD_NAME[board]} 연습생`, ...(cleanQuery(q) ? { robots: { index: false, follow: true } } : {}) };
+  return {
+    title: `${BOARD_NAME[board]} 연습생`,
+    alternates: { canonical: `/${board}` },
+    ...(cleanQuery(q) ? { robots: { index: false, follow: true } } : {}),
+  };
 }
 
 export default async function Page({ params, searchParams }: Props) {
