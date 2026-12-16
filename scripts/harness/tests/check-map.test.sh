@@ -41,6 +41,11 @@ check "시나리오에 없는 SC 는 실패" '! run >/dev/null'
 check "빠진 SC 를 알려 줌" 'printf "%s" "$out" | grep -q "SC-02"'
 map '| F1 | 검색 | 홈 | `src/search/` | SC-01 | 손 |'
 check "있는 SC 면 통과" 'run >/dev/null'
+# 2026-11-24 keel#2: 표 해석을 scenarios.py 하나로(굵은 ID·끝 | 없는 행)
+printf '| ID | 누가 | 시작 | 단계 | 기대 | 우선 |\n|---|---|---|---|---|---|\n| **SC-01** | a | b | c | d | P0 |\n| SC-02 | a | b | c | d | P1\n' > "$work/docs/시나리오.md"
+map '| F1 | 검색 | 홈 | `src/search/` | SC-01, SC-02 | 손 |'
+check "굵은 ID·끝 | 없는 행도 시나리오로 읽음" 'run >/dev/null'
+map '| F1 | 검색 | 홈 | `src/search/` | SC-01 | 손 |'
 
 printf '예:\n```\n| F9 | 예시 | 홈 | `src/none/` | - | 손 |\n```\n'"$head" > "$work/docs/기능지도.md"
 check "코드 블록 안 예시 줄은 세지 않음" 'run >/dev/null'

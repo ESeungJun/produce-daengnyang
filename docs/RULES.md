@@ -20,6 +20,8 @@
 | 3 | 기능 지도의 코드·확인 스크립트·시나리오가 실제로 있다 | qa-check | `scripts/harness/check-map.sh` | `scripts/harness/tests/check-map.test.sh` | 지도는 `docs/기능지도.md`, 확인 스크립트는 `scripts/verify/`. 지도 채우기는 keel D 단계(별도 이슈) |
 | 4 | `shared/` 는 `features/`·`app/` 을 가져오지 않는다 | 설계서 S2 | 글 | | 2026-11-24 위반 0. 어기는 일이 생기면 eslint `no-restricted-imports` 로 옮긴다 |
 | 5 | service_role 키는 Edge Function·로컬 스크립트에서만 | 설계서 S3 | 글 | | 2026-11-24 `app/`·`features/`·`shared/` 에 0곳. 배포 전 `scripts/deploy.sh` 의 check-build 가 빌드에 로컬 주소가 박히는 것만 막는다 |
+| 6 | 문서가 코드 전환을 따라오고, 실수 기록이 멈추지 않는다(경고) | keel #108·#110 | `scripts/harness/check-drift.sh` | `scripts/harness/tests/check-drift.test.sh` | 문서를 고친 뒤 새 폴더, 규칙표 뒤 fix 커밋 10개 초과, 같은 범위 fix 3번을 알림. 관계없는 폴더는 `scripts/harness/drift.ignore`. review-all 이 리뷰 시작 때 돌림 |
+| 7 | CI 가 하네스 검사·시험을 빠짐없이 부른다 | keel #121 | `scripts/harness/check-ci.sh` | `scripts/harness/tests/check-ci.test.sh` | `.github/workflows/ci.yml` 의 harness 작업에서 하네스 단계가 빠지면 실패 |
 
 메모
 - 이 저장소의 린트·타입·시험은 원래 있던 `npm run lint`·`npm run typecheck`·`npm test`·E2E(Playwright)·pgTAP 를 그대로 쓴다. keel 검사는 기존 `.github/workflows/ci.yml` 의 `harness` 작업으로 더했다.
