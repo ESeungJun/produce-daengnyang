@@ -15,6 +15,7 @@
  * 4. 푸시: VAPID 키가 없으면 건너뛴다. 구독마다 보내고, 410·404(구독 끝남)면 그 구독을 지운다.
  *    구독이 없거나 한 곳이라도 받았거나 모두 끝난 구독이면 "보냄"으로 표시한다. 일시 오류만 남겨 다음 실행 때 다시 보낸다.
  * 5. 보낸 표시는 mark_dispatched(). 표시가 실패하면 500(다음 실행 때 다시 보낼 수 있음). 알림함 줄은 그대로다.
+ * 6. 자정 작업 실패(job_failures, #64)는 보내는 주소 자신에게 한 통으로 모아 보내고 알림 표시를 한다. 회원 메일이 막혀도 따로 보낸다.
  * Gmail 개인 계정은 하루 500통까지라 라운드마다 1·2위 주인(하루 수십 통 이하)이면 넉넉하다.
  * 비밀값: GMAIL_USER(보내는 Gmail 주소), GMAIL_APP_PASSWORD(구글 계정의 앱 비밀번호 16자), MAIL_FROM_NAME(보내는 이름, 기본 "프로듀스 댕냥"),
  *   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT(mailto:…), SITE_URL. 보내는 주소는 공개 저장소라 코드·문서에 적지 않는다.
@@ -23,6 +24,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.119.0";
 import webpush from "npm:web-push@3.6.7";
 import nodemailer from "npm:nodemailer@6.9.16";
 import { debutMail } from "../_shared/debutMail.ts";
+import { jobMail, type JobFailure } from "../_shared/jobMail.ts";
 import { noticeLink, noticeView } from "../_shared/notice.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
@@ -98,6 +100,30 @@ async function sendMail(mailer: Mailer, r: Row): Promise<MailResult> {
   }
 }
 
+/** 알리지 않은 자정 작업 실패를 운영자에게 보낸다. 실패하면 표시하지 않아 다음 실행 때 다시 보낸다. 보낸 건수를 돌려준다. */
+async function mailJobFailures(): Promise<number> {
+  if (!mailReady) return 0;
+  const { data, error } = await admin.from("job_failures").select("id, step, error, created_at").is("notified_at", null).order("id").limit(50);
+  if (error) {
+    console.error("dispatch-notifications: 실패 기록을 읽지 못함");
+    return 0;
+  }
+  const rows = (data ?? []) as JobFailure[];
+  const mail = jobMail(rows);
+  if (!mail) return 0;
+  const mailer = gmail();
+  try {
+    await mailer.sendMail({ from: { name: MAIL_FROM_NAME, address: GMAIL_USER }, to: GMAIL_USER, ...mail });
+  } catch (e) {
+    console.error(`dispatch-notifications: 실패 알림 메일 실패 code=${(e as { code?: string }).code ?? "unknown"}`);
+    return 0;
+  } finally {
+    mailer.close();
+  }
+  await admin.from("job_failures").update({ notified_at: new Date().toISOString() }).in("id", rows.map((r) => r.id));
+  return rows.length;
+}
+
 /** 이 사람의 모든 구독에 보낸다. 다시 시도할 필요가 없으면 true. */
 async function sendPush(r: Row): Promise<boolean> {
   const { data: subs, error } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", r.user_id);
@@ -134,6 +160,7 @@ Deno.serve(async (req) => {
 
   // 2~5. 100줄씩 받아 보내고 표시한다. 큐가 비거나 시간 한도(약 100초)에 닿으면 멈춘다(남은 것은 다음 실행에)
   const started = Date.now();
+  const failuresMailed = await mailJobFailures();
   let after = 0;
   let queued = 0;
   let mailedN = 0;
@@ -192,7 +219,7 @@ Deno.serve(async (req) => {
     pushedN += pushed.length;
     if (rows.length < 100) break;
   }
-  const result = { queued, mailed: mailedN, pushed: pushedN, mail_ready: mailReady, mail_auth_failed: mailAuthFailed, push_ready: pushReady };
+  const result = { queued, mailed: mailedN, pushed: pushedN, mail_ready: mailReady, mail_auth_failed: mailAuthFailed, push_ready: pushReady, failures_mailed: failuresMailed };
   console.log(`dispatch-notifications: ${JSON.stringify(result)}`);
   return json(result);
 });

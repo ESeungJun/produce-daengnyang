@@ -1,0 +1,21 @@
+/**
+ * 자정 작업이 실패했을 때 운영자에게 보내는 메일 본문(#64). 실패가 여러 개여도 한 통으로 모은다.
+ * Deno(Edge Function)와 Vitest 가 함께 읽으므로 아무것도 가져오지 않는다.
+ */
+export type JobFailure = { id: number; step: string; error: string; created_at: string };
+
+const kst = (iso: string) => new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
+
+export function jobMail(rows: JobFailure[]): { subject: string; text: string } | null {
+  if (rows.length === 0) return null;
+  return {
+    subject: `[프로듀스 댕냥] 자정 작업 실패 ${rows.length}건`,
+    text: [
+      "아래 단계가 실패했어요. 나머지 단계는 돌았고, 실패한 단계는 다음 날 0시에 다시 돌아요.",
+      "",
+      ...rows.map((r) => `- ${r.step} (${kst(r.created_at)})\n  ${r.error}`),
+      "",
+      "전체 기록: Supabase 표 job_failures",
+    ].join("\n"),
+  };
+}
