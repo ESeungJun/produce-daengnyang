@@ -2,7 +2,7 @@
 -- 자정 작업 묶음, 알림 발송 거리, 관리자 다시 계산. 모두 되돌린다.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(57);
+select plan(61);
 
 -- ── 1. 달마다 라운드 4개 ────────────────────────────────────
 select public.ensure_month_rounds('2027-02-01');  -- 28일
@@ -172,6 +172,16 @@ select is((select string_agg(step || '|' || error, ',') from public.job_failures
 set local role authenticated;
 select throws_ok('select * from public.job_failures', '42501', null, '회원은 실패 기록을 읽지 못한다');
 select throws_ok($q$select public.note_job_failure('a', 'b')$q$, '42501', null, '회원은 실패 기록을 남기지 못한다');
+reset role;
+-- 자정 작업이 통째로 끊기면(시간 초과) 그날 기록까지 되돌려진다. 아침 실행이 예약 기록을 보고 한 번만 남긴다(#64)
+insert into cron.job_run_details (jobid, runid, database, username, command, status, return_message, start_time, end_time)
+  select jobid, 9000000 + n, current_database(), current_user, command, case n when 2 then 'succeeded' else 'failed' end, '시험용 시간 초과', now() - case n when 3 then interval '3 days' else interval '9 hours' end, now()
+    from cron.job, generate_series(1, 3) n where jobname = 'pd-midnight';
+select is(public.kick_dispatch(), false, '끊긴 실행을 확인하고도 발송 주소가 없으면 깨우지 않는다');
+select is(public.note_midnight_crash(), 0, '같은 실행은 한 번만 남긴다');
+select is((select string_agg(step || '|' || split_part(error, ' 시작: ', 2), ',') from public.job_failures where step like 'midnight_jobs %'), 'midnight_jobs #9000001|시험용 시간 초과', '최근 하루에 끊긴 실행만 남는다');
+set local role service_role;
+select lives_ok('update public.job_failures set notified_at = now() where notified_at is null', '발송 함수가 실패 기록을 읽고 표시한다');
 reset role;
 select is((select count(*)::int from vault.secrets where name = 'dispatch_token'), 1, '발송 확인 토큰은 DB 안에서 만든다');
 
