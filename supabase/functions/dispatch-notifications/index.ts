@@ -120,7 +120,9 @@ async function mailJobFailures(): Promise<number> {
   } finally {
     mailer.close();
   }
-  await admin.from("job_failures").update({ notified_at: new Date().toISOString() }).in("id", rows.map((r) => r.id));
+  const marked = await admin.from("job_failures").update({ notified_at: new Date().toISOString() }).in("id", rows.map((r) => r.id));
+  // 표시를 못 하면 다음 실행 때 같은 메일이 한 번 더 간다
+  if (marked.error) console.error(`dispatch-notifications: 실패 알림 표시 실패 count=${rows.length}`);
   return rows.length;
 }
 
