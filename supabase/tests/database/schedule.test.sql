@@ -2,7 +2,7 @@
 -- 자정 작업 묶음, 알림 발송 거리, 관리자 다시 계산. 모두 되돌린다.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(52);
+select plan(57);
 
 -- ── 1. 달마다 라운드 4개 ────────────────────────────────────
 select public.ensure_month_rounds('2027-02-01');  -- 28일
@@ -163,7 +163,16 @@ select is((select count(*)::int from public.notifications where kind = 'center' 
 -- ── 4. 자정 작업·예약·발송 ──────────────────────────────────
 select is((select count(*)::int from cron.job where jobname = 'pd-midnight' and schedule = '0 15 * * *'), 1, '매일 UTC 15:00(KST 0시) 예약');
 select ok((public.midnight_jobs()) ? 'finalized', '자정 작업 묶음이 끝까지 돈다');
+select is((select count(*)::int from public.job_failures), 0, '모든 단계가 끝나면 실패 기록이 없다');
 select is(public.kick_dispatch(), false, '발송 주소가 없으면(로컬·시험) 깨우지 않는다');
+-- 단계 하나가 실패해도 나머지는 돌고 기록이 남는다(#64). 함수 교체도 끝에서 되돌아간다
+create or replace function public.snapshot_ranks() returns integer language plpgsql as $f$ begin raise exception '시험용 실패'; end $f$;
+select ok((select r ? 'finalized' and not r ? 'snapshots' from public.midnight_jobs() r), '순위 기록이 실패해도 나머지 단계는 돈다');
+select is((select string_agg(step || '|' || error, ',') from public.job_failures where notified_at is null), 'snapshot|시험용 실패', '실패한 단계와 이유가 남는다');
+set local role authenticated;
+select throws_ok('select * from public.job_failures', '42501', null, '회원은 실패 기록을 읽지 못한다');
+select throws_ok($q$select public.note_job_failure('a', 'b')$q$, '42501', null, '회원은 실패 기록을 남기지 못한다');
+reset role;
 select is((select count(*)::int from vault.secrets where name = 'dispatch_token'), 1, '발송 확인 토큰은 DB 안에서 만든다');
 
 set local role service_role;
