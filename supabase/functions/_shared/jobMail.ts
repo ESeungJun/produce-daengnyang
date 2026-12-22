@@ -14,7 +14,7 @@ export function jobMail(rows: JobFailure[]): { subject: string; text: string } |
     subject: `[프로듀스 댕냥] 자정 작업 실패 ${rows.length}건`,
     text: [
       crashed
-        ? "자정 작업이 중간에 끊겨서 그날 한 일이 모두 되돌려졌어요. 다음 날 0시에 다시 돌아요."
+        ? "midnight_jobs로 적힌 날은 자정 작업이 중간에 끊겨서 그날 한 일이 모두 되돌려졌어요. 실패한 일은 다음 날 0시에 다시 돌아요."
         : "아래 단계가 실패했어요. 나머지 단계는 돌았고, 실패한 단계는 다음 날 0시에 다시 돌아요.",
       "",
       ...rows.map((r) => `- ${r.step} (${kst(r.created_at)})\n  ${r.error}`),

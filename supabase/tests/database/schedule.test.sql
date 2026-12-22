@@ -179,7 +179,7 @@ insert into cron.job_run_details (jobid, runid, database, username, command, sta
     from cron.job, generate_series(1, 3) n where jobname = 'pd-midnight';
 select is(public.kick_dispatch(), false, '끊긴 실행을 확인하고도 발송 주소가 없으면 깨우지 않는다');
 select is(public.note_midnight_crash(), 0, '같은 실행은 한 번만 남긴다');
-select is((select string_agg(step || '|' || error, ',') from public.job_failures where step like 'midnight_jobs %'), 'midnight_jobs #9000001|시험용 시간 초과', '최근 하루에 끊긴 실행만 남는다');
+select is((select string_agg(step || '|' || split_part(error, ' 시작: ', 2), ',') from public.job_failures where step like 'midnight_jobs %'), 'midnight_jobs #9000001|시험용 시간 초과', '최근 하루에 끊긴 실행만 남는다');
 set local role service_role;
 select lives_ok('update public.job_failures set notified_at = now() where notified_at is null', '발송 함수가 실패 기록을 읽고 표시한다');
 reset role;

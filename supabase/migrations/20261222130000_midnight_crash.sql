@@ -9,7 +9,7 @@ create function public.note_midnight_crash() returns integer
 language sql security definer set search_path = '' as $$
   with added as (
     insert into public.job_failures (step, error)
-    select 'midnight_jobs #' || d.runid, left(coalesce(nullif(d.return_message, ''), '이유가 남지 않음'), 500)
+    select 'midnight_jobs #' || d.runid, to_char(d.start_time at time zone 'Asia/Seoul', 'MM-DD HH24:MI') || ' 시작: ' || left(coalesce(nullif(d.return_message, ''), '이유가 남지 않음'), 450)
       from cron.job_run_details d
       join cron.job j on j.jobid = d.jobid
      where j.jobname = 'pd-midnight' and d.status = 'failed' and d.start_time > now() - interval '1 day'
