@@ -3,10 +3,13 @@
  * 글 상세는 라운드마다 바뀌고 가림 기간이 있어 넣지 않는다(게시판 화면에서 따라 들어간다).
  */
 import type { MetadataRoute } from "next";
+import { siteUrl } from "@/shared/lib/site-move";
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3104";
+// 주소를 옮기는 시각(#67)을 요청마다 보려고 빌드 때 굳히지 않는다
+export const dynamic = "force-dynamic";
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  const SITE = siteUrl();
   const daily = ["/", "/dog", "/cat"].map((path) => ({
     url: `${SITE}${path}`,
     changeFrequency: "daily" as const,
